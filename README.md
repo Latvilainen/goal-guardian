@@ -33,6 +33,24 @@ flowchart LR
     I --> Z[Re-run the gates<br/>zero code edits]
 ```
 
+## The cast
+
+Three roles — and one rule: the run that did the work never grades it.
+
+```mermaid
+flowchart LR
+    W["worker<br/>did the work<br/>summary = a claim"] --> G["wave_guardian.py<br/>separate process<br/>runs the verifyCmds"]
+    G -->|exit 0| P["verdict JSON<br/>pass + verdict_hash"]
+    G -->|exit 1 or 2| X["no pass — FAIL / INFRA"]
+    P --> O["fast_goal_closeout.py<br/>one ledger row"]
+```
+
+| Role | Where | What it may claim |
+|---|---|---|
+| the worker | elsewhere — the run that produced the work | nothing — its summary is a claim, not evidence |
+| the guardian | `scripts/wave_guardian.py` | the verdict — a hash over the gate results |
+| the closeout | `scripts/fast_goal_closeout.py` | one ledger row, or nothing (fail paths write nothing) |
+
 ## Why a separate guardian
 
 A verifier that runs inside the same engine that produced the work is
