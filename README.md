@@ -1,0 +1,135 @@
+# goal-guardian
+
+Independent verification for goal-driven agent runs.
+
+**A run that grades itself is a broken thermometer.**
+
+Every dispatched goal carries machine-verifiable commands. This repo ships
+the two pieces that close the loop honestly:
+
+- **`scripts/wave_guardian.py`** — executes a goals file's `verifyCmds`
+  against the current tree and emits a single-line verdict JSON with a
+  reproducible `verdict_hash`.
+- **`scripts/fast_goal_closeout.py`** — runs the guardian (as a subprocess,
+  never imported), then appends one ledger row per run: pass, or nothing.
+
+Both scripts are stdlib-only Python 3. No dependencies. No network. The
+only disk writes are the optional verdict file and the single ledger append.
+
+## Why a separate guardian
+
+A verifier that runs inside the same engine that produced the work is
+self-reported. The failure mode is concrete: a rollup that says
+`pass=false` with **zero failed gates listed**. That is not a pass and not
+a fail — it is an untrustworthy grading event.
+
+goal-guardian makes verification an independent step: a separate process,
+a reproducible hash over the gate results, and a hash check that anyone can
+re-run.
+
+## Quickstart
+
+```bash
+# 1. Run the guardian on the example goals file.
+python3 scripts/wave_guardian.py --goals examples/goals.example.json
+# -> one line of verdict JSON with "pass": true and a 64-hex verdict_hash
+
+# 2. Re-run it. Same gates on the same tree -> identical verdict_hash.
+python3 scripts/wave_guardian.py --goals examples/goals.example.json
+
+# 3. Quote the hash back to prove the run.
+python3 scripts/wave_guardian.py --goals examples/goals.example.json \
+  --verify <verdict_hash from step 1>
+# -> GUARDIAN-VERDICT-HASH-OK
+```
+
+A gate that runs but mismatches its expectation exits `1`:
+
+```bash
+echo '{"verifyCmds": [{"cmd": "false", "expect": "exit_code:0"}]}' > /tmp/fail.json
+python3 scripts/wave_guardian.py --goals /tmp/fail.json; echo "exit=$?"
+# -> verdict line with "pass": false   exit=1
+```
+
+A gate that never got to run is infrastructure, not code — exit `2`:
+
+```bash
+echo '{"timeout_s": 1, "verifyCmds": [{"cmd": "sleep 5", "expect": "exit_code:0"}]}' > /tmp/slow.json
+python3 scripts/wave_guardian.py --goals /tmp/slow.json; echo "exit=$?"
+# -> GUARDIAN-INFRA-ERROR on stderr (timeout)   exit=2
+```
+
+## Goals JSON
+
+```json
+{
+  "cwd": "/optional/abs/path",
+  "timeout_s": 300,
+  "verifyCmds": [
+    {"cmd": "python3 -m pytest -q", "expect": "exit_code:0"},
+    {"cmd": "echo build-ok", "expect": "build-ok"}
+  ]
+}
+```
+
+- `expect` = `exit_code:N` compares the command's exit code; any other
+  string is a substring match against combined stdout+stderr. Missing
+  `expect` defaults to `exit_code:0`.
+- `cwd` defaults to the invoker's working directory. `timeout_s` defaults
+  to 300 per gate.
+
+Exit codes: `0` all gates pass · `1` a gate ran and failed its expect (or
+a `--verify` hash mismatch) · `2` infrastructure (timeout, spawn error,
+unreadable/invalid goals file).
+
+The verdict is one JSON line on stdout:
+`{"guardian_version": 1, "started": ..., "cwd": ..., "results": [...],
+"pass": true, "verdict_hash": "<sha256>"}`.
+`verdict_hash` covers only `{"guardian_version", "results"}` — timestamps
+and paths are excluded, so identical gates on an identical tree reproduce
+the hash.
+
+## One row per run
+
+`fast_goal_closeout.py` wraps the guardian for single-shot goals and emits
+a ledger row:
+
+```bash
+python3 scripts/fast_goal_closeout.py \
+  --goal goal.json --run-id demo-run-001 --ledger ledger.md
+```
+
+```markdown
+| date | runId | suffix | engine | goals | agents | tok | dur_min | verdict | remediations | telemetry | notes |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 12-14 | demo-run-001 | example-closeout | fast-lane | ? | ? | ? | ? | pass guardian=<64-hex> | — | closeout via fast_goal_closeout | fast-lane (never invent — ? cells stay ?) |
+```
+
+Rules the runner enforces:
+
+- **Unknown cells stay `?`.** A single-shot run has no engine telemetry for
+  goals/agents/tokens/duration, so those cells are never fabricated.
+- **Duplicate guard.** Re-running the same `--run-id` against the same
+  ledger prints `row already present, skipping append` and writes nothing.
+- **Single atomic append.** The ledger is opened in append mode and written
+  once — never a read-modify-rewrite.
+- **Fail paths write nothing.** Exit `1` (gate failure) prints a
+  `FAST-LANE FAIL` banner with the failed gates and an escalation line;
+  exit `2` (infra) prints `FAST-LANE INFRA`. Neither touches the ledger.
+- **`--dry-run`** echoes the guardian command, the goals payload, and the
+  row shape, then exits `0` without executing anything.
+
+## Tests
+
+```bash
+pip install pytest
+python3 -m pytest -q
+# 19 passed
+```
+
+Every test drives the real scripts as subprocesses — the guardian grades
+nothing that is mocked.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).
