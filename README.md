@@ -1,7 +1,7 @@
 # goal-guardian
 
 [![tests](https://github.com/Latvilainen/goal-guardian/actions/workflows/tests.yml/badge.svg)](https://github.com/Latvilainen/goal-guardian/actions/workflows/tests.yml)
-[![python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
+[![python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
 [![license: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 Independent verification for goal-driven agent runs.
