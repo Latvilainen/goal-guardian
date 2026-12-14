@@ -24,13 +24,26 @@ only disk writes are the optional verdict file and the single ledger append.
 
 ```mermaid
 flowchart LR
-    C[Contract<br/>verifyCmds] --> G{Guardian<br/>runs each gate}
-    G -->|every gate ran<br/>and matched| P[exit 0<br/>pass + verdict_hash]
-    G -->|a gate ran but<br/>mismatched its expect| F[exit 1<br/>code failure]
-    G -->|timeout, spawn error,<br/>invalid schema| I[exit 2<br/>infra failure]
-    P --> R[Ledger row<br/>one per run]
-    F --> E[Escalate:<br/>fix and re-run]
-    I --> Z[Re-run the gates<br/>zero code edits]
+    C[Contract<br/>verifyCmds]:::goal --> G{Guardian<br/>runs each gate}:::worker
+    G -->|every gate ran<br/>and matched| P[exit 0<br/>pass + verdict_hash]:::ok
+    G -->|a gate ran but<br/>mismatched its expect| F[exit 1<br/>code failure]:::fail
+    G -->|timeout, spawn error,<br/>invalid schema| I[exit 2<br/>infra failure]:::infra
+    P --> R[Ledger row<br/>one per run]:::board
+    F --> E[Escalate:<br/>fix and re-run]:::neutral
+    I --> Z[Re-run the gates<br/>zero code edits]:::neutral
+
+    classDef goal fill:#4f46e5,stroke:#4338ca,color:#fff
+    classDef worker fill:#2563eb,stroke:#1d4ed8,color:#fff
+    classDef ok fill:#16a34a,stroke:#15803d,color:#fff
+    classDef fail fill:#dc2626,stroke:#b91c1c,color:#fff
+    classDef infra fill:#ea580c,stroke:#c2410c,color:#fff
+    classDef board fill:#475569,stroke:#334155,color:#fff
+    classDef neutral fill:#e2e8f0,stroke:#94a3b8,color:#0f172a
+
+    linkStyle default stroke:#64748b,stroke-width:1.5px
+    linkStyle 1 stroke:#16a34a,stroke-width:2px
+    linkStyle 2 stroke:#dc2626,stroke-width:2px
+    linkStyle 3 stroke:#ea580c,stroke-width:2px
 ```
 
 ## The cast
@@ -39,10 +52,20 @@ Three roles — and one rule: the run that did the work never grades it.
 
 ```mermaid
 flowchart LR
-    W["worker<br/>did the work<br/>summary = a claim"] --> G["wave_guardian.py<br/>separate process<br/>runs the verifyCmds"]
-    G -->|exit 0| P["verdict JSON<br/>pass + verdict_hash"]
-    G -->|exit 1 or 2| X["no pass — FAIL / INFRA"]
-    P --> O["fast_goal_closeout.py<br/>one ledger row"]
+    W["worker<br/>did the work<br/>summary = a claim"]:::neutral --> G["wave_guardian.py<br/>separate process<br/>runs the verifyCmds"]:::worker
+    G -->|exit 0| P["verdict JSON<br/>pass + verdict_hash"]:::ok
+    G -->|exit 1 or 2| X["no pass — FAIL / INFRA"]:::fail
+    P --> O["fast_goal_closeout.py<br/>one ledger row"]:::board
+
+    classDef worker fill:#2563eb,stroke:#1d4ed8,color:#fff
+    classDef ok fill:#16a34a,stroke:#15803d,color:#fff
+    classDef fail fill:#dc2626,stroke:#b91c1c,color:#fff
+    classDef board fill:#475569,stroke:#334155,color:#fff
+    classDef neutral fill:#e2e8f0,stroke:#94a3b8,color:#0f172a
+
+    linkStyle default stroke:#64748b,stroke-width:1.5px
+    linkStyle 1 stroke:#16a34a,stroke-width:2px
+    linkStyle 2 stroke:#dc2626,stroke-width:2px
 ```
 
 | Role | Where | What it may claim |
