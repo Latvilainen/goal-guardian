@@ -1,5 +1,9 @@
 # goal-guardian
 
+[![tests](https://github.com/Latvilainen/goal-guardian/actions/workflows/tests.yml/badge.svg)](https://github.com/Latvilainen/goal-guardian/actions/workflows/tests.yml)
+[![python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
+[![license: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
 Independent verification for goal-driven agent runs.
 
 **A run that grades itself is a broken thermometer.**
@@ -15,6 +19,19 @@ the two pieces that close the loop honestly:
 
 Both scripts are stdlib-only Python 3. No dependencies. No network. The
 only disk writes are the optional verdict file and the single ledger append.
+
+## The verdict flow
+
+```mermaid
+flowchart LR
+    C[Contract<br/>verifyCmds] --> G{Guardian<br/>runs each gate}
+    G -->|every gate ran<br/>and matched| P[exit 0<br/>pass + verdict_hash]
+    G -->|a gate ran but<br/>mismatched its expect| F[exit 1<br/>code failure]
+    G -->|timeout, spawn error,<br/>invalid schema| I[exit 2<br/>infra failure]
+    P --> R[Ledger row<br/>one per run]
+    F --> E[Escalate:<br/>fix and re-run]
+    I --> Z[Re-run the gates<br/>zero code edits]
+```
 
 ## Why a separate guardian
 
@@ -128,7 +145,12 @@ python3 -m pytest -q
 ```
 
 Every test drives the real scripts as subprocesses — the guardian grades
-nothing that is mocked.
+nothing that is mocked. CI runs the same suite on every push (badge above) —
+the repo does not ask you to take its test count on faith.
+
+---
+
+**Part of the loop:** [goal-contract](https://github.com/Latvilainen/goal-contract) — the format the gates come from · [demo-ledger](https://github.com/Latvilainen/demo-ledger) — where each row lands · [delm](https://github.com/Latvilainen/delm) — the engine that runs the waves.
 
 ## License
 
