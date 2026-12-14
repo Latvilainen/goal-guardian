@@ -106,6 +106,27 @@ The verdict is one JSON line on stdout:
 and paths are excluded, so identical gates on an identical tree reproduce
 the hash.
 
+## Use it in your harness
+
+No framework to adopt: the guardian is stdlib Python 3.10+, zero
+dependencies, no network. Anything that can run a shell command can call it
+— Claude Code, a cron script, CI, your own runner.
+
+```bash
+python3 scripts/wave_guardian.py --goals goal.json
+code=$?      # branch on this, not on the agent's summary
+```
+
+| exit | meaning | action |
+|---|---|---|
+| `0` | every gate ran and matched | accept — quote `verdict_hash` in the closeout |
+| `1` | a gate ran and mismatched | code failure — fix and re-run |
+| `2` | a gate could not run | infra failure — re-run the gates, zero code edits |
+
+The gates are whatever you write — `pytest`, `grep`, `curl`, a build
+command: anything with an exit code or an output string. The contract
+format lives in [goal-contract](https://github.com/Latvilainen/goal-contract).
+
 ## One row per run
 
 `fast_goal_closeout.py` wraps the guardian for single-shot goals and emits
